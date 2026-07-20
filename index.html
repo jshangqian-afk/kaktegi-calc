@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>カクテギ専用電卓 | キムフーズ</title>
+<style>
+  /* =========================================================
+     カクテギ専用電卓
+     計算定数はすべて下の <script> 冒頭 CONFIG にまとめています
+     ========================================================= */
+  :root {
+    --daikon-white: #FAF7F2;
+    --gochu-red: #C2372B;
+    --gochu-deep: #8E2318;
+    --ink: #2B2420;
+    --ink-soft: #6E635B;
+    --line: #E3DACF;
+    --card: #FFFFFF;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif;
+    background: var(--daikon-white);
+    color: var(--ink);
+    padding: 20px 16px 48px;
+    max-width: 640px;
+    margin: 0 auto;
+  }
+
+  header { margin-bottom: 20px; }
+  .brand {
+    font-size: 12px;
+    letter-spacing: 0.18em;
+    color: var(--gochu-red);
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  h1 {
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+  }
+  .spec {
+    margin-top: 6px;
+    font-size: 13px;
+    color: var(--ink-soft);
+  }
+
+  /* ---- 入力 ---- */
+  .input-card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 20px;
+    box-shadow: 0 2px 8px rgba(43,36,32,0.05);
+  }
+  .input-label {
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 10px;
+    display: block;
+  }
+  .input-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  #qty {
+    flex: 1;
+    min-width: 0;
+    font-size: 40px;
+    font-weight: 800;
+    padding: 10px 16px;
+    border: 2px solid var(--line);
+    border-radius: 12px;
+    text-align: right;
+    color: var(--ink);
+    background: var(--daikon-white);
+    font-variant-numeric: tabular-nums;
+  }
+  #qty:focus {
+    outline: 3px solid var(--gochu-red);
+    outline-offset: 1px;
+    border-color: var(--gochu-red);
+  }
+  .unit { font-size: 20px; font-weight: 700; color: var(--ink-soft); }
+
+  .quick {
+    display: flex;
+    gap: 8px;
+    margin-top: 14px;
+    flex-wrap: wrap;
+  }
+  .quick button {
+    flex: 1;
+    min-width: 70px;
+    font-size: 17px;
+    font-weight: 700;
+    padding: 12px 0;
+    border: 1.5px solid var(--line);
+    border-radius: 10px;
+    background: var(--card);
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .quick button:active { background: var(--daikon-white); }
+  .quick .clear { color: var(--gochu-red); border-color: var(--gochu-red); flex: 0 0 88px; }
+
+  .buffer-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px dashed var(--line);
+  }
+  .buffer-label { font-size: 13px; font-weight: 700; color: var(--ink-soft); }
+  .buffer-btns { display: flex; gap: 6px; }
+  .buffer-btns button {
+    font-size: 15px;
+    font-weight: 700;
+    padding: 10px 18px;
+    border: 1.5px solid var(--line);
+    border-radius: 999px;
+    background: var(--card);
+    color: var(--ink-soft);
+    cursor: pointer;
+  }
+  .buffer-btns button.active {
+    background: var(--gochu-red);
+    border-color: var(--gochu-red);
+    color: #fff;
+  }
+
+  /* ---- 結果 ---- */
+  .total-strip {
+    margin: 20px 0 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 0 4px;
+  }
+  .total-strip .t-label { font-size: 13px; color: var(--ink-soft); font-weight: 700; }
+  .total-strip .t-value { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+  section.result {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    overflow: hidden;
+    margin-bottom: 16px;
+    box-shadow: 0 2px 8px rgba(43,36,32,0.05);
+  }
+  .sec-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 18px;
+    background: var(--gochu-red);
+    color: #fff;
+  }
+  .sec-head.shikomi { background: var(--gochu-deep); }
+  .sec-head h2 { font-size: 16px; font-weight: 800; letter-spacing: 0.06em; }
+  .sec-head .sub { font-size: 11px; opacity: 0.85; }
+
+  .row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 16px 18px;
+    border-top: 1px solid var(--line);
+  }
+  .row:first-of-type { border-top: none; }
+  .row .name { font-size: 16px; font-weight: 700; }
+  .row .name small {
+    display: block;
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--ink-soft);
+    margin-top: 2px;
+  }
+  .row .val {
+    font-size: 30px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .row .val small { font-size: 15px; font-weight: 700; color: var(--ink-soft); margin-left: 2px; }
+  .row.main .val { color: var(--gochu-red); }
+
+  /* ---- 計算式（折りたたみ） ---- */
+  details.formula {
+    margin-top: 8px;
+    border: 1px dashed var(--line);
+    border-radius: 12px;
+    padding: 12px 16px;
+    color: var(--ink-soft);
+    font-size: 13px;
+    line-height: 1.9;
+    background: var(--card);
+  }
+  details.formula summary {
+    cursor: pointer;
+    font-weight: 700;
+    color: var(--ink);
+    font-size: 14px;
+  }
+  details.formula code {
+    font-family: "SF Mono", Menlo, monospace;
+    background: var(--daikon-white);
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 12px;
+  }
+
+  .empty-note {
+    text-align: center;
+    color: var(--ink-soft);
+    font-size: 14px;
+    padding: 32px 0;
+  }
+
+  .save-btn {
+    display: block;
+    width: 100%;
+    margin-top: 16px;
+    padding: 18px 0;
+    font-size: 17px;
+    font-weight: 800;
+    color: #fff;
+    background: var(--gochu-red);
+    border: none;
+    border-radius: 14px;
+    cursor: pointer;
+    letter-spacing: 0.04em;
+  }
+  .save-btn:active { background: var(--gochu-deep); }
+  .save-btn:disabled { opacity: 0.5; cursor: default; }
+  .save-status {
+    margin-top: 10px;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .save-status.ok { color: #2E7D32; }
+  .save-status.err { color: var(--gochu-red); }
+
+  @media (min-width: 520px) {
+    body { padding-top: 32px; }
+    h1 { font-size: 30px; }
+    #qty { font-size: 48px; }
+    .row .val { font-size: 34px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">KIMFOODS ｜ 製造計算ツール</div>
+  <h1>カクテギ専用電卓</h1>
+  <div class="spec">内容量200g（充填202g・バッファー2g）／ タレは大根の10%（÷1.1方式）</div>
+</header>
+
+<div class="input-card">
+  <label class="input-label" for="qty">完成品の個数を入力</label>
+  <div class="input-row">
+    <input type="number" id="qty" inputmode="numeric" pattern="[0-9]*" min="0" placeholder="0" autocomplete="off">
+    <span class="unit">個</span>
+  </div>
+  <div class="quick">
+    <button type="button" data-add="10">+10</button>
+    <button type="button" data-add="50">+50</button>
+    <button type="button" data-add="100">+100</button>
+    <button type="button" class="clear" data-clear>クリア</button>
+  </div>
+  <div class="buffer-row">
+    <span class="buffer-label">個数バッファー</span>
+    <div class="buffer-btns" id="bufferBtns">
+      <button type="button" data-buf="2">+2個</button>
+      <button type="button" data-buf="3" class="active">+3個</button>
+    </div>
+  </div>
+</div>
+
+<div id="results" hidden>
+  <div class="total-strip">
+    <span class="t-label">計算数量</span>
+    <span class="t-value" id="calcQty">–</span>
+  </div>
+  <div class="total-strip" style="margin-top:-6px">
+    <span class="t-label">全体量（大根＋タレ）</span>
+    <span class="t-value" id="totalKg">–</span>
+  </div>
+
+  <section class="result">
+    <div class="sec-head shikomi">
+      <h2>仕込み（塩漬け）</h2>
+      <span class="sub">生大根10kg：甘塩700g・砂糖500g</span>
+    </div>
+    <div class="row main">
+      <div class="name">大根（生）<small>塩漬け前に用意する量</small></div>
+      <div class="val"><span id="rawDaikon">–</span><small>kg</small></div>
+    </div>
+    <div class="row">
+      <div class="name">甘塩</div>
+      <div class="val"><span id="salt">–</span><small>kg</small></div>
+    </div>
+    <div class="row">
+      <div class="name">砂糖</div>
+      <div class="val"><span id="sugar">–</span><small>kg</small></div>
+    </div>
+  </section>
+
+  <section class="result">
+    <div class="sec-head">
+      <h2>カクテギ（本漬け）</h2>
+      <span class="sub">塩漬け大根10kg：タレ1kg</span>
+    </div>
+    <div class="row main">
+      <div class="name">大根（塩漬け後）</div>
+      <div class="val"><span id="saltedDaikon">–</span><small>kg</small></div>
+    </div>
+    <div class="row">
+      <div class="name">キムチのタレ</div>
+      <div class="val"><span id="tare">–</span><small>kg</small></div>
+    </div>
+  </section>
+
+  <details class="formula">
+    <summary>計算式を確認する</summary>
+    <div id="formulaBody"></div>
+  </details>
+
+  <button type="button" id="saveBtn" class="save-btn">この計算結果をスプレッドシートに保存</button>
+  <p id="saveStatus" class="save-status" hidden></p>
+</div>
+
+<p class="empty-note" id="emptyNote">個数を入力すると必要量が表示されます</p>
+
+<script>
+/* =========================================================
+   計算定数（変更する場合はここだけ編集）
+   ========================================================= */
+const CONFIG = {
+  PACK_KG: 0.202,        // 1パックあたり充填量（200g＋バッファー2g）
+  TARE_RATIO: 0.1,       // タレ ＝ 塩漬け大根 × 0.1（大根10kg：タレ1kg）
+  RAW_FACTOR: 1.7,       // 生大根 ＝ 塩漬け大根 × 1.7（塩漬け歩留まり）
+  SALT_RATIO: 0.07,      // 甘塩 ＝ 生大根 × 0.07（生10kg：甘塩700g）
+  SUGAR_RATIO: 0.05,     // 砂糖 ＝ 生大根 × 0.05（生10kg：砂糖500g）
+  DEFAULT_BUFFER: 3,     // 個数バッファー初期値（予定数量に上乗せする個数）
+  GAS_URL: "",           // GASウェブアプリのURL（デプロイ後に貼る）
+};
+
+let bufferPacks = CONFIG.DEFAULT_BUFFER;
+
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => n.toLocaleString("ja-JP", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+function calc(calcQty) {
+  const total = calcQty * CONFIG.PACK_KG;                // 全体量
+  const salted = total / (1 + CONFIG.TARE_RATIO);        // 塩漬け大根 ＝ 全体 ÷ 1.1
+  const tare = salted * CONFIG.TARE_RATIO;               // タレ ＝ 大根 × 0.1
+  const raw = salted * CONFIG.RAW_FACTOR;                // 生大根
+  const salt = raw * CONFIG.SALT_RATIO;                  // 甘塩
+  const sugar = raw * CONFIG.SUGAR_RATIO;                // 砂糖
+  return { total, salted, tare, raw, salt, sugar };
+}
+
+function render() {
+  const qty = parseInt($("qty").value, 10);
+  const hasQty = Number.isFinite(qty) && qty > 0;
+
+  $("results").hidden = !hasQty;
+  $("emptyNote").hidden = hasQty;
+  if (!hasQty) return;
+
+  const calcQty = qty + bufferPacks;                     // 計算数量 ＝ 予定数量 ＋ バッファー
+  const r = calc(calcQty);
+  $("calcQty").textContent = `${calcQty}個（予定${qty}＋予備${bufferPacks}）`;
+  $("totalKg").textContent = fmt(r.total) + " kg";
+  $("rawDaikon").textContent = fmt(r.raw);
+  $("salt").textContent = fmt(r.salt);
+  $("sugar").textContent = fmt(r.sugar);
+  $("saltedDaikon").textContent = fmt(r.salted);
+  $("tare").textContent = fmt(r.tare);
+
+  $("formulaBody").innerHTML = `
+    計算数量 ＝ 予定${qty}個 ＋ バッファー${bufferPacks}個 ＝ <code>${calcQty}個</code><br>
+    全体量 ＝ ${calcQty}個 × ${CONFIG.PACK_KG}kg ＝ <code>${fmt(r.total)}kg</code><br>
+    大根（塩漬け後） ＝ ${fmt(r.total)} ÷ 1.1 ＝ <code>${fmt(r.salted)}kg</code><br>
+    タレ ＝ ${fmt(r.salted)} × 0.1 ＝ <code>${fmt(r.tare)}kg</code><br>
+    大根（生） ＝ ${fmt(r.salted)} × ${CONFIG.RAW_FACTOR} ＝ <code>${fmt(r.raw)}kg</code><br>
+    甘塩 ＝ ${fmt(r.raw)} × ${CONFIG.SALT_RATIO} ＝ <code>${fmt(r.salt)}kg</code><br>
+    砂糖 ＝ ${fmt(r.raw)} × ${CONFIG.SUGAR_RATIO} ＝ <code>${fmt(r.sugar)}kg</code><br>
+    <span style="font-size:11px">検算：大根 ${fmt(r.salted)} ＋ タレ ${fmt(r.tare)} ＝ ${fmt(r.salted + r.tare)}kg（全体量と一致）</span>
+  `;
+}
+
+$("qty").addEventListener("input", render);
+
+document.querySelectorAll("#bufferBtns button").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    bufferPacks = parseInt(btn.dataset.buf, 10);
+    document.querySelectorAll("#bufferBtns button").forEach((b) => b.classList.toggle("active", b === btn));
+    render();
+  });
+});
+
+/* ---- スプレッドシートへの保存 ---- */
+$("saveBtn").addEventListener("click", async () => {
+  const status = $("saveStatus");
+  status.hidden = false;
+  status.className = "save-status";
+
+  if (!CONFIG.GAS_URL) {
+    status.textContent = "GAS_URLが未設定です（CONFIG.GAS_URLにデプロイURLを貼ってください）";
+    status.classList.add("err");
+    return;
+  }
+
+  const qty = parseInt($("qty").value, 10);
+  if (!Number.isFinite(qty) || qty <= 0) return;
+
+  const calcQty = qty + bufferPacks;
+  const r = calc(calcQty);
+  const btn = $("saveBtn");
+  btn.disabled = true;
+  status.textContent = "保存中…";
+
+  try {
+    // Content-Type: text/plain でCORSプリフライトを回避（GitHub Pages → GAS の定番構成）
+    const res = await fetch(CONFIG.GAS_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        qty: calcQty,          // 個数（バッファー込みの計算数量）
+        raw: r.raw,            // 大根(生)
+        salted: r.salted,      // 大根(塩漬け)
+        tare: r.tare,          // タレ
+        salt: r.salt,          // 甘塩
+        sugar: r.sugar,        // 砂糖
+      }),
+    });
+    const data = await res.json();
+    if (data.status === "ok") {
+      status.textContent = `保存しました（${data.date}）`;
+      status.classList.add("ok");
+    } else {
+      status.textContent = "保存に失敗しました：" + (data.message || "不明なエラー");
+      status.classList.add("err");
+    }
+  } catch (err) {
+    status.textContent = "通信エラー：ネットワークとGAS_URLを確認してください";
+    status.classList.add("err");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.querySelectorAll(".quick button").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const input = $("qty");
+    if (btn.hasAttribute("data-clear")) {
+      input.value = "";
+    } else {
+      const cur = parseInt(input.value, 10);
+      input.value = (Number.isFinite(cur) ? cur : 0) + parseInt(btn.dataset.add, 10);
+    }
+    render();
+  });
+});
+
+render();
+</script>
+</body>
+</html>
